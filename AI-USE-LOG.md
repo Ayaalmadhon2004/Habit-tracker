@@ -36,3 +36,16 @@ Not verified: not run on a phone or emulator; screens and view models have no re
 
 My own notes (what I checked, changed or disagreed with):
 - 
+
+## 2026-12-31 - Claude (an AI subagent), stage 3: offline-first repository
+Written by Claude:
+- `HabitRepository` in `data/`, with AsyncStorage as the source of truth (replaces `utils/storage.ts`)
+- a fake in-memory remote that can be offline or failing; pending changes are retried
+- simple one-device sync (push the latest local snapshot, never pull), with tests
+
+Checked: tsc and jest pass (AsyncStorage is mocked in tests).
+Not verified: not run on a phone or emulator, so loading real old data, app restart and
+foreground retry were not tried on a device. There is no real server.
+
+My own notes (what I checked, changed or disagreed with):
+- 

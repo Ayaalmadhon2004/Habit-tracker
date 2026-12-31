@@ -6,16 +6,19 @@ import { Category, Habit } from "../types/habit";
 import { deriveHabits } from "../models/habits";
 import { habitsReducer, initialState } from "../models/habitsReducer";
 import { toDateKey } from "../utils/habitUtils";
-import { storage } from "../utils/storage";
+import { habitRepository } from "../data";
 
 function useHabitsState() {
   const [{ habits, categories, isLoading }, dispatch] = useReducer(habitsReducer, initialState);
   const isInitialMount = useRef(true);
   const [today, setToday] = useState(() => toDateKey(new Date()));
 
-  // Refresh "today" when the app returns to the foreground
+  // When the app returns to the foreground: refresh "today" and retry syncing
   useEffect(() => {
-    const sub = AppState.addEventListener("change", () => setToday(toDateKey(new Date())));
+    const sub = AppState.addEventListener("change", (state) => {
+      setToday(toDateKey(new Date()));
+      if (state === "active") void habitRepository.sync();
+    });
     return () => sub.remove();
   }, []);
 
@@ -23,10 +26,9 @@ function useHabitsState() {
   useEffect(() => {
     const init = async () => {
       try {
-        const [h, c] = await Promise.all([storage.loadHabits(), storage.loadCategories()]);
-        // Older saved habits may not have completedDates
-        const migrated = h.map((habit) => ({ ...habit, completedDates: habit.completedDates ?? [] }));
-        dispatch({ type: "loaded", habits: migrated, categories: c ?? [] });
+        const data = await habitRepository.load();
+        dispatch({ type: "loaded", ...data });
+        void habitRepository.sync(); // send anything left over from last time
       } catch (error) {
         // Stay in loading state so the stored data is not overwritten
         console.error("Failed to load data:", error);
@@ -42,8 +44,9 @@ function useHabitsState() {
         isInitialMount.current = false;
         return;
       }
-      storage.saveHabits(habits);
-      storage.saveCategories(categories);
+      habitRepository
+        .save({ habits, categories })
+        .catch((error) => console.error("Failed to save data:", error));
     }
   }, [habits, categories, isLoading]);
 
