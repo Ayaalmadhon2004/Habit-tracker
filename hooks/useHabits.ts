@@ -6,9 +6,10 @@ import { Category, Habit } from "../types/habit";
 import { deriveHabits } from "../models/habits";
 import { habitsReducer, initialState } from "../models/habitsReducer";
 import { toDateKey } from "../utils/habitUtils";
-import { habitRepository } from "../data";
+import { useHabitRepository } from "../data/HabitRepositoryContext";
 
 function useHabitsState() {
+  const repository = useHabitRepository();
   const [{ habits, categories, isLoading }, dispatch] = useReducer(habitsReducer, initialState);
   const isInitialMount = useRef(true);
   const [today, setToday] = useState(() => toDateKey(new Date()));
@@ -17,25 +18,25 @@ function useHabitsState() {
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       setToday(toDateKey(new Date()));
-      if (state === "active") void habitRepository.sync();
+      if (state === "active") void repository.sync();
     });
     return () => sub.remove();
-  }, []);
+  }, [repository]);
 
   // تحميل البيانات عند التشغيل
   useEffect(() => {
     const init = async () => {
       try {
-        const data = await habitRepository.load();
+        const data = await repository.load();
         dispatch({ type: "loaded", ...data });
-        void habitRepository.sync(); // send anything left over from last time
+        void repository.sync(); // send anything left over from last time
       } catch (error) {
         // Stay in loading state so the stored data is not overwritten
         console.error("Failed to load data:", error);
       }
     };
     init();
-  }, []);
+  }, [repository]);
 
   // حفظ البيانات تلقائياً عند أي تغيير
   useEffect(() => {
@@ -44,11 +45,11 @@ function useHabitsState() {
         isInitialMount.current = false;
         return;
       }
-      habitRepository
+      repository
         .save({ habits, categories })
         .catch((error) => console.error("Failed to save data:", error));
     }
-  }, [habits, categories, isLoading]);
+  }, [habits, categories, isLoading, repository]);
 
   const addHabit = useCallback((title: string, categoryId: string) => {
     const habit: Habit = {

@@ -49,3 +49,15 @@ foreground retry were not tried on a device. There is no real server.
 
 My own notes (what I checked, changed or disagreed with):
 - 
+
+## 2026-12-31 - Claude (an AI subagent), stage 4: dependency injection
+Written by Claude:
+- the repository is now provided through React Context and created only in `app/_layout.tsx`
+- an in-memory fake repository and view model tests, including offline then sync
+
+Checked: tsc and jest pass.
+Not verified: not run on a phone or emulator; the screens and the wiring in
+`app/_layout.tsx` are not covered by a render test.
+
+My own notes (what I checked, changed or disagreed with):
+- 
