@@ -24,3 +24,15 @@ Not yet checked: running on a real phone.
 
 My own notes (what I checked, changed or disagreed with):
 - 
+
+## 2026-12-31 - Claude (an AI subagent), stage 2: MVVM refactor
+Written by Claude:
+- pure model functions and a reducer in `models/`, with tests
+- one view model hook per screen in `viewmodels/`
+- screens now only render and forward events; Stats screen moved to `screens/`
+
+Checked: tsc and jest pass.
+Not verified: not run on a phone or emulator; screens and view models have no render tests.
+
+My own notes (what I checked, changed or disagreed with):
+- 

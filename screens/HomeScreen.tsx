@@ -1,9 +1,8 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useEffect } from "react";
 import { View, Text, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Modal } from "react-native";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
-import { useHabits } from "../hooks/useHabits";
+import { useHomeViewModel } from "../viewmodels/useHomeViewModel";
 import { HabitItem } from "../components/HabitItem";
 import { ProgressHeader } from "../components/ProgressHeader";
 import { AddCategoryModal } from "../components/AddCategoryModal";
@@ -11,77 +10,56 @@ import { COLORS } from "../constants/theme";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { habits, categories, toggleHabit, addHabit, deleteHabit, updateHabit, addCategory } = useHabits();
-  
-  const [newHabit, setNewHabit] = useState('');
-  const [isCatModalVisible, setIsCatModalVisible] = useState(false);
-  const [selectedCatId, setSelectedCatId] = useState('all');
-
-  const filteredHabits = useMemo(() => 
-    selectedCatId === 'all' ? habits : habits.filter(h => h.categoryId === selectedCatId)
-  , [habits, selectedCatId]);
-
-  const stats = useMemo(() => {
-    const total = habits.length;
-    const completed = habits.filter(h => h.completedToday).length;
-    return { total, percentage: total > 0 ? Math.round((completed / total) * 100) : 0 };
-  }, [habits]);
+  const vm = useHomeViewModel();
+  const { percentage, total, completed } = vm.progress;
 
   const progress = useSharedValue(0);
-  useEffect(() => { progress.value = withSpring(stats.percentage); }, [stats.percentage]);
+  useEffect(() => { progress.value = withSpring(percentage); }, [percentage]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     width: `${progress.value}%`,
     backgroundColor: interpolateColor(progress.value, [0, 50, 100], [COLORS.error, COLORS.warning, COLORS.success]),
   }));
 
-  const handleAddHabit = () => {
-    if (newHabit.trim()) {
-      addHabit(newHabit.trim(), selectedCatId);
-      setNewHabit('');
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-  };
-
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.mainWrapper, { paddingTop: insets.top }]}>
       <View style={styles.container}>
-        <ProgressHeader total={stats.total} completed={habits.filter(h => h.completedToday).length} animatedStyle={animatedStyle} />
+        <ProgressHeader total={total} completed={completed} animatedStyle={animatedStyle} />
 
         <View style={styles.categoryBar}>
           <FlatList
             horizontal showsHorizontalScrollIndicator={false}
-            data={categories}
+            data={vm.categoryChips}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <Pressable 
-                onPress={() => { setSelectedCatId(item.id); Haptics.selectionAsync(); }}
-                style={[styles.categoryChip, selectedCatId === item.id && { backgroundColor: item.color, borderColor: item.color }]}
+                onPress={() => vm.selectCategory(item.id)}
+                style={[styles.categoryChip, item.isSelected && { backgroundColor: item.color, borderColor: item.color }]}
               >
-                <Text style={[styles.categoryText, selectedCatId === item.id && { color: '#fff' }]}>{item.name}</Text>
+                <Text style={[styles.categoryText, item.isSelected && { color: '#fff' }]}>{item.name}</Text>
               </Pressable>
             )}
           />
-          <Pressable style={styles.addCatBtn} onPress={() => setIsCatModalVisible(true)}><Text style={{fontSize: 20}}>+</Text></Pressable>
+          <Pressable style={styles.addCatBtn} onPress={vm.openCategoryModal}><Text style={{fontSize: 20}}>+</Text></Pressable>
         </View>
 
         <View style={styles.inputBox}>
-          <TextInput style={styles.input} value={newHabit} onChangeText={setNewHabit} placeholder="Add a habit..." onSubmitEditing={handleAddHabit} />
-          <Pressable style={styles.addBtn} onPress={handleAddHabit}><Text style={{color: '#fff', fontWeight: 'bold'}}>Add</Text></Pressable>
+          <TextInput style={styles.input} value={vm.draftTitle} onChangeText={vm.setDraftTitle} placeholder="Add a habit..." onSubmitEditing={vm.submitHabit} />
+          <Pressable style={styles.addBtn} onPress={vm.submitHabit}><Text style={{color: '#fff', fontWeight: 'bold'}}>Add</Text></Pressable>
         </View>
 
         <FlatList
-          data={filteredHabits}
+          data={vm.visibleHabits}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <HabitItem habit={item} onToggle={() => toggleHabit(item.id)} onDelete={() => deleteHabit(item.id)} onUpdate={(t) => updateHabit(item.id, t)} />
+            <HabitItem habit={item} onToggle={vm.toggleHabit} onDelete={vm.deleteHabit} onUpdate={vm.renameHabit} />
           )}
         />
       </View>
 
-      <Modal visible={isCatModalVisible} animationType="slide" transparent>
+      <Modal visible={vm.isCategoryModalVisible} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
-          <AddCategoryModal onAdd={(c) => { addCategory(c); setIsCatModalVisible(false); }} onClose={() => setIsCatModalVisible(false)} />
+          <AddCategoryModal onAdd={vm.submitCategory} onClose={vm.closeCategoryModal} />
         </View>
       </Modal>
     </KeyboardAvoidingView>
