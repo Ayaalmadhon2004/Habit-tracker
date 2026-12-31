@@ -1,6 +1,7 @@
 import React, { memo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, TextInput,Animated } from 'react-native';
 import { Habit } from '../types/habit';
+import { toDateKey } from '../utils/habitUtils';
 
 interface HabitItemProps {
   habit: Habit;
@@ -41,20 +42,21 @@ export const HabitItemComponent = ({ habit, onToggle, onDelete, onUpdate }: Habi
       const d = new Date();
       d.setDate(d.getDate() - i);
       return {
-        date: d.toISOString().split('T')[0],
+        date: toDateKey(d),
         label: daysLabels[d.getDay()]
       };
     }).reverse();
   };
 
   const last7Days = getLast7Days();
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = toDateKey(new Date());
 
   return (
     <View style={styles.card}>
       <View style={styles.mainRow}>
         <Animated.View style={{ transform: [{ scale: scaleValue }] }}>
         <Pressable 
+          testID="habit-item-touchable"
           onPress={animatePress} 
           style={styles.checkArea}
         >

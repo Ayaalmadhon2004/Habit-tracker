@@ -7,6 +7,8 @@ describe('Habit Toggle Functionality', () => {
     id: '1',
     title: 'Workout',
     completedToday: false,
+    completedDates: [],
+    categoryId: 'all',
   };
 
   test('toggles habit completion status correctly', () => {

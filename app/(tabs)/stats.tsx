@@ -1,49 +1,27 @@
 import React, { useMemo } from "react";
-import { View, Text, StyleSheet, ScrollView, Dimensions } from "react-native";
-import { LineChart } from "react-native-chart-kit";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useHabits } from "../../hooks/useHabits";
+import { lastSevenDays } from "../../utils/habitUtils";
 
 export default function StatsScreen() {
   const { habits } = useHabits();
 
   const stats = useMemo(() => {
-    const daysLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const weeklyData = [0, 0, 0, 0, 0, 0, 0];
-    
-    let totalCompleted = 0;
-
-    habits.forEach((habit) => {
-      const completedDates = habit.completedDates || [];
-      totalCompleted += completedDates.length;
-
-      completedDates.forEach((dateStr) => {
-        const date = new Date(dateStr);
-        const dayIndex = date.getDay(); 
-        
-        weeklyData[dayIndex] += 1;
-      });
-    });
-
-    const bestStreak = habits.length > 0 
-      ? Math.max(...habits.map(h => h.streak || 0), 0) 
-      : 0;
-
-    const completionRate = habits.length > 0
-      ? Math.round((totalCompleted / (habits.length * 7)) * 100)
-      : 0;
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const week = lastSevenDays().map((date) => ({
+      date,
+      label: dayNames[new Date(`${date}T00:00:00`).getDay()],
+      count: habits.filter((h) => h.completedDates.includes(date)).length,
+    }));
+    const doneThisWeek = week.reduce((sum, day) => sum + day.count, 0);
 
     return {
-      totalCompleted,
-      bestStreak,
-      completionRate,
-      chartData: {
-        labels: daysLabels,
-        datasets: [{
-          data: weeklyData,
-          color: (opacity = 1) => `rgba(76, 175, 80, ${opacity})`,
-          strokeWidth: 2
-        }]
-      }
+      week,
+      totalCompleted: habits.reduce((sum, h) => sum + h.completedDates.length, 0),
+      bestStreak: Math.max(0, ...habits.map((h) => h.streak ?? 0)),
+      completionRate: habits.length > 0
+        ? Math.round((doneThisWeek / (habits.length * 7)) * 100)
+        : 0,
     };
   }, [habits]);
 
@@ -66,37 +44,28 @@ export default function StatsScreen() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Weekly Goal</Text>
+        <Text style={styles.sectionTitle}>Last 7 Days</Text>
         <View style={styles.progressBg}>
           <View style={[styles.progressFill, { width: `${Math.min(stats.completionRate, 100)}%` }]} />
         </View>
-        <Text style={styles.subText}>{stats.completionRate}% completion rate this week</Text>
+        <Text style={styles.subText}>{stats.completionRate}% completion rate in the last 7 days</Text>
       </View>
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Activity Map</Text>
-        <LineChart
-          data={stats.chartData}
-          width={Dimensions.get("window").width - 60}
-          height={220}
-          chartConfig={chartConfig}
-          bezier
-          style={styles.chart}
-        />
+        <View style={styles.chart}>
+          {stats.week.map((day) => (
+            <View key={day.date} style={styles.barColumn}>
+              <Text style={styles.subText}>{day.count}</Text>
+              <View style={[styles.bar, { height: habits.length ? (day.count / habits.length) * 120 : 0 }]} />
+              <Text style={styles.subText}>{day.label}</Text>
+            </View>
+          ))}
+        </View>
       </View>
     </ScrollView>
   );
 }
-
-const chartConfig = {
-  backgroundColor: "#ffffff",
-  backgroundGradientFrom: "#ffffff",
-  backgroundGradientTo: "#ffffff",
-  decimalPlaces: 0,
-  color: (opacity = 1) => `rgba(76, 175, 80, ${opacity})`,
-  labelColor: (opacity = 1) => `rgba(100, 100, 100, ${opacity})`,
-  propsForDots: { r: "5", strokeWidth: "2", stroke: "#4CAF50" }
-};
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8F9FA', padding: 20 },
@@ -111,5 +80,7 @@ const styles = StyleSheet.create({
   progressBg: { height: 10, backgroundColor: '#EEE', borderRadius: 5, marginBottom: 10 },
   progressFill: { height: '100%', backgroundColor: '#4CAF50', borderRadius: 5 },
   subText: { fontSize: 13, color: '#888' },
-  chart: { marginVertical: 8, borderRadius: 16 }
+  chart: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  barColumn: { alignItems: 'center', gap: 4 },
+  bar: { width: 18, borderRadius: 6, backgroundColor: '#4CAF50' }
 });

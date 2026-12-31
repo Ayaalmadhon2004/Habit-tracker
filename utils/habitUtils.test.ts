@@ -1,4 +1,4 @@
-import {calculateProgress, updateStreak} from './habitUtils';
+import {calculateProgress, calculateStreak, toDateKey} from './habitUtils';
 
 describe('calculated progress utility function', () => {
     test('should return 0% when total is 0', () => {
@@ -18,18 +18,22 @@ describe('calculated progress utility function', () => {
     });     
 });
 
-describe('updateStreak with 3-day grace period', () => {
-    test('should increment streak if last completed was 2 days ago',()=>{
-        const twoDaysAgo=new Date();
-        twoDaysAgo.setDate(twoDaysAgo.getDate()-2);
-
-        expect (updateStreak(5,twoDaysAgo.toISOString())).toBe(6);
+describe('calculateStreak with 3-day grace period', () => {
+    test('counts completions up to 3 days apart', () => {
+        expect(calculateStreak(['2026-12-25', '2026-12-28', '2026-12-30'], '2026-12-31')).toBe(3);
     });
 
-    test('should reset streak if last completed was 5 days ago',()=>{
-        const fiveDaysAgo=new Date();
-        fiveDaysAgo.setDate(fiveDaysAgo.getDate()-5);
+    test('is 0 when the last completion is older than the grace period', () => {
+        expect(calculateStreak(['2026-12-20'], '2026-12-31')).toBe(0);
+    });
 
-        expect(updateStreak(10,fiveDaysAgo.toISOString())).toBe(1);
+    test('stops at the first large gap', () => {
+        expect(calculateStreak(['2026-12-01', '2026-12-30', '2026-12-31'], '2026-12-31')).toBe(2);
+    });
+});
+
+describe('toDateKey', () => {
+    test('uses the local day just after midnight', () => {
+        expect(toDateKey(new Date(2027, 0, 1, 0, 30))).toBe('2027-01-01');
     });
 });

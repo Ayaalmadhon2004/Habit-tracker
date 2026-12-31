@@ -19,7 +19,7 @@ export const storage = {
       return data ? JSON.parse(data) : [];
     } catch (e) {
       console.error("Error loading habits", e);
-      return [];
+      throw e;
     }
   },
 
@@ -38,7 +38,7 @@ export const storage = {
       return data ? JSON.parse(data) : [];
     } catch (e) {
       console.error("Error loading categories", e);
-      return [];
+      throw e;
     }
   },
 
