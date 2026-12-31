@@ -12,9 +12,9 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="explore"
+        name="stats"
         options={{
-          title: 'Explore',
+          title: 'Stats',
         }}
       />
     </Tabs>
