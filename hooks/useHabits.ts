@@ -1,16 +1,15 @@
-import { createContext, createElement, ReactNode, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
+// Shared app state for all screens. State flows down to the view models,
+// and changes go back only as actions to the reducer.
+import { createContext, createElement, ReactNode, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { Category, Habit } from "../types/habit";
-import { calculateStreak, toDateKey } from "@/utils/habitUtils";
-import { storage } from "@/utils/storage"; 
-import * as Haptics from 'expo-haptics';
+import { deriveHabits } from "../models/habits";
+import { habitsReducer, initialState } from "../models/habitsReducer";
+import { toDateKey } from "../utils/habitUtils";
+import { storage } from "../utils/storage";
 
 function useHabitsState() {
-  const [habits, setHabits] = useState<Habit[]>([]);
-  const [categories, setCategories] = useState<Category[]>([
-    { id: 'all', name: 'All', color: '#007AFF' },
-  ]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [{ habits, categories, isLoading }, dispatch] = useReducer(habitsReducer, initialState);
   const isInitialMount = useRef(true);
   const [today, setToday] = useState(() => toDateKey(new Date()));
 
@@ -20,23 +19,14 @@ function useHabitsState() {
     return () => sub.remove();
   }, []);
 
-  // 1. تحميل البيانات عند التشغيل
+  // تحميل البيانات عند التشغيل
   useEffect(() => {
     const init = async () => {
       try {
         const [h, c] = await Promise.all([storage.loadHabits(), storage.loadCategories()]);
-        
         // Older saved habits may not have completedDates
-        const migratedHabits = h.map((habit) => ({
-          ...habit,
-          completedDates: habit.completedDates ?? [],
-        }));
-
-        setHabits(migratedHabits);
-        if (c && c.length > 0) {
-          setCategories(prev => [...prev, ...c.filter(cat => cat.id !== 'all')]);
-        }
-        setIsLoading(false);
+        const migrated = h.map((habit) => ({ ...habit, completedDates: habit.completedDates ?? [] }));
+        dispatch({ type: "loaded", habits: migrated, categories: c ?? [] });
       } catch (error) {
         // Stay in loading state so the stored data is not overwritten
         console.error("Failed to load data:", error);
@@ -45,7 +35,7 @@ function useHabitsState() {
     init();
   }, []);
 
-  // 2. حفظ البيانات تلقائياً عند أي تغيير
+  // حفظ البيانات تلقائياً عند أي تغيير
   useEffect(() => {
     if (!isLoading) {
       if (isInitialMount.current) {
@@ -57,60 +47,40 @@ function useHabitsState() {
     }
   }, [habits, categories, isLoading]);
 
-  // 3. إضافة عادة جديدة مرتبطة بصنف
   const addHabit = useCallback((title: string, categoryId: string) => {
-    const newHabit: Habit = {
+    const habit: Habit = {
       id: Date.now().toString(),
       title,
       categoryId,
       completedToday: false,
       streak: 0,
-      completedDates: []
+      completedDates: [],
     };
-    setHabits(prev => [...prev, newHabit]);
+    dispatch({ type: "habitAdded", habit });
   }, []);
 
-  // 4. Toggle today's completion. Streak is derived, not stored.
   const toggleHabit = useCallback((id: string) => {
     const day = toDateKey(new Date());
     setToday(day);
-    setHabits(prev => prev.map(h => {
-      if (h.id !== id) return h;
-      const completedDates = h.completedDates.includes(day)
-        ? h.completedDates.filter(d => d !== day)
-        : [...h.completedDates, day];
-      return { ...h, completedDates };
-    }));
+    dispatch({ type: "habitToggled", id, day });
   }, []);
 
-  const addCategory = useCallback((newCat: Category) => {
-    setCategories(prev => [...prev, newCat]);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  }, []);
+  const updateHabit = useCallback((id: string, title: string) => dispatch({ type: "habitRenamed", id, title }), []);
+  const deleteHabit = useCallback((id: string) => dispatch({ type: "habitDeleted", id }), []);
+  const addCategory = useCallback((category: Category) => dispatch({ type: "categoryAdded", category }), []);
 
-  const deleteHabit = useCallback((id: string) => {
-    setHabits(prev => prev.filter(h => h.id !== id));
-  }, []);
+  const habitsForToday = useMemo(() => deriveHabits(habits, today), [habits, today]);
 
-  const updateHabit = useCallback((id: string, t: string) => {
-    setHabits(prev => prev.map(h => h.id === id ? {...h, title: t} : h));
-  }, []);
-
-  const habitsForToday = useMemo(() => habits.map(h => ({
-    ...h,
-    completedToday: h.completedDates.includes(today),
-    streak: calculateStreak(h.completedDates, today),
-  })), [habits, today]);
-
-  return { 
-    habits: habitsForToday, 
-    categories, 
-    isLoading, 
-    addHabit, 
-    toggleHabit, 
-    addCategory, 
-    deleteHabit, 
-    updateHabit 
+  return {
+    habits: habitsForToday,
+    categories,
+    today,
+    isLoading,
+    addHabit,
+    toggleHabit,
+    updateHabit,
+    deleteHabit,
+    addCategory,
   };
 }
 
