@@ -90,3 +90,22 @@ test.each(['not json', '{}', 'null'])('never overwrites stored data it cannot lo
   expect(await AsyncStorage.getItem('@habits_data')).toBe(stored);
   expect(remote.snapshot).toBeNull();
 });
+
+test('a change saved just as a sync finishes is still sent', async () => {
+  const { remote, repository } = setup();
+  await repository.load();
+  const setItem = AsyncStorage.setItem as jest.Mock;
+  const write = setItem.getMockImplementation()!;
+  let lateSave: Promise<void> | undefined;
+  setItem.mockImplementationOnce((key: string, value: string) => {
+    const done = write(key, value); // the "synced" flag is written first
+    lateSave = repository.save(noHabits); // then a new change arrives
+    return done;
+  });
+
+  await repository.save(oneHabit);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await lateSave;
+
+  expect(remote.snapshot?.habits).toEqual([]);
+});

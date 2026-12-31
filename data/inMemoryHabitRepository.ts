@@ -12,7 +12,7 @@ export class InMemoryHabitRepository implements HabitRepository {
   }
 
   async save(snapshot: HabitsSnapshot) {
-    this.local = snapshot;
+    this.local = { ...snapshot, categories: snapshot.categories.filter((c) => c.id !== 'all') };
     await this.sync();
   }
 
