@@ -49,3 +49,27 @@ foreground retry were not tried on a device. There is no real server.
 
 My own notes (what I checked, changed or disagreed with):
 - 
+
+## 2026-12-31 - Claude (an AI subagent), stage 4: dependency injection
+Written by Claude:
+- the repository is now provided through React Context and created only in `app/_layout.tsx`
+- an in-memory fake repository and view model tests, including offline then sync
+
+Checked: tsc and jest pass.
+Not verified: not run on a phone or emulator; the screens and the wiring in
+`app/_layout.tsx` are not covered by a render test.
+
+My own notes (what I checked, changed or disagreed with):
+- 
+
+## 2026-12-31 - Claude, review of the three refactors
+A second AI subagent reviewed the code and found:
+- a narrow sync race: a change saved as a sync was ending stayed unsent (fixed, test added)
+- in the earlier code, leaving the title field renamed a habit to its ID. Stage 2 fixed it
+  without saying so. Titles already damaged this way cannot be restored.
+- the in-memory test fake kept the "All" category (fixed)
+- HabitItem still works out "today" itself, so after midnight a row can disagree with the
+  rest until the app returns to the foreground (not fixed)
+
+My own notes (what I checked, changed or disagreed with):
+- 

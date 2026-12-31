@@ -42,7 +42,8 @@ export class OfflineFirstHabitRepository implements HabitRepository {
       [HABITS_KEY, JSON.stringify(habits)],
       [CATEGORIES_KEY, JSON.stringify(categories.filter((c) => c.id !== 'all'))],
     ]);
-    void this.sync();
+    // A running sync may be about to finish, so check once more after it
+    void this.sync().then(() => this.sync());
   }
 
   sync(): Promise<void> {

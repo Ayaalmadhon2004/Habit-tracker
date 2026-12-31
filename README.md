@@ -34,6 +34,12 @@ Sync is deliberately simple: for one device it pushes the latest local snapshot 
 never pulls, so deletions cannot come back. It does not handle several devices or
 restoring data after a reinstall.
 
+## Dependency injection
+
+The repository is provided through React Context. `app/_layout.tsx` is the only place
+that creates the real one; the state and view models only know the `HabitRepository`
+interface. Tests pass in `InMemoryHabitRepository` or a repository with an offline remote.
+
 ## Run
     npm install
     npx expo start
